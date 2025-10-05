@@ -1,0 +1,712 @@
+{% extends "base.html" %}
+
+{% block title %}Gestion des Ventes - Pharma Gestion{% endblock %}
+{% block page_title %}Gestion des Ventes{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Interface de vente -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Nouvelle Vente</h5>
+                <button class="btn btn-success" id="finaliser-vente">
+                    <i class="fas fa-cash-register"></i> Finaliser la Vente
+                </button>
+            </div>
+            <div class="card-body">
+                <!-- Recherche de produit -->
+                <div class="mb-4">
+                    <label class="form-label">Rechercher un produit</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="search-product" 
+                               placeholder="Code barre, nom du produit...">
+                        <button class="btn btn-primary" type="button" id="btn-search">
+                            <i class="fas fa-search"></i> Rechercher
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Résultats de recherche -->
+                <div id="search-results" class="mb-4" style="display: none;">
+                    <h6>Résultats de recherche :</h6>
+                    <div id="results-list" class="list-group"></div>
+                </div>
+
+                <!-- Panier -->
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">Panier</h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="cart-empty" class="text-center py-4">
+                            <i class="fas fa-shopping-cart fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">Aucun produit dans le panier</p>
+                        </div>
+                        <div id="cart-items" style="display: none;">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Produit</th>
+                                        <th>Prix unitaire</th>
+                                        <th>Quantité</th>
+                                        <th>Total</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cart-table-body"></tbody>
+                            </table>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <strong>Total: <span id="cart-total">0.00</span> €</strong>
+                                <button class="btn btn-danger btn-sm" id="clear-cart">
+                                    <i class="fas fa-trash"></i> Vider le panier
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Informations client et résumé -->
+    <div class="col-md-4">
+        <!-- Informations client -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="mb-0">Informations Client</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">Rechercher un client</label>
+                    <select class="form-select" id="select-client">
+                        <option value="">Client anonyme</option>
+                        {% for client in clients %}
+                        <option value="{{ client.id }}">{{ client.prenom }} {{ client.nom }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button class="btn btn-outline-primary btn-sm w-100" data-bs-toggle="modal" data-bs-target="#addClientModal">
+                    <i class="fas fa-user-plus"></i> Nouveau client
+                </button>
+            </div>
+        </div>
+
+        <!-- Résumé de vente -->
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Résumé</h6>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <small>Nombre d'articles: <strong id="summary-count">0</strong></small>
+                </div>
+                <div class="mb-2">
+                    <small>Sous-total: <strong id="summary-subtotal">0.00</strong> €</small>
+                </div>
+                <div class="mb-2">
+                    <small>TVA: <strong id="summary-tva">0.00</strong> €</small>
+                </div>
+                <hr>
+                <div class="mb-3">
+                    <strong>Total: <span id="summary-total">0.00</span> €</strong>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Mode de paiement</label>
+                    <select class="form-select" id="payment-method">
+                        <option value="especes">Espèces</option>
+                        <option value="carte">Carte bancaire</option>
+                        <option value="cheque">Chèque</option>
+                        <option value="virement">Virement</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal pour ajuster la quantité -->
+<div class="modal fade" id="quantityModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Quantité</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Quantité à vendre</label>
+                    <input type="number" class="form-control" id="product-quantity" min="1" value="1">
+                    <small class="text-muted">Stock disponible: <span id="available-stock">0</span></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" id="confirm-quantity">Ajouter au panier</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nouveau Client -->
+<div class="modal fade" id="addClientModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nouveau client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="new-client-form">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Nom *</label>
+                                <input type="text" class="form-control" name="nom" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Prénom *</label>
+                                <input type="text" class="form-control" name="prenom" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Téléphone</label>
+                        <input type="tel" class="form-control" name="telephone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" name="email">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let cart = [];
+let currentProduct = null;
+
+// Fonction de validation du panier
+function validateCart() {
+    if (cart.length === 0) {
+        return { valid: false, message: "Le panier est vide" };
+    }
+    
+    for (let item of cart) {
+        if (!item.id || !item.nom || !item.prix_vente || !item.quantity) {
+            return { valid: false, message: "Données du panier invalides" };
+        }
+        
+        if (item.quantity <= 0) {
+            return { valid: false, message: `Quantité invalide pour ${item.nom}` };
+        }
+        
+        if (item.prix_vente <= 0) {
+            return { valid: false, message: `Prix invalide pour ${item.nom}` };
+        }
+    }
+    
+    return { valid: true };
+}
+
+// Recherche de produits
+document.getElementById('btn-search').addEventListener('click', searchProducts);
+document.getElementById('search-product').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') searchProducts();
+});
+
+function searchProducts() {
+    const query = document.getElementById('search-product').value.trim();
+    if (!query) {
+        alert('Veuillez entrer un terme de recherche');
+        return;
+    }
+
+    // Afficher un indicateur de chargement
+    const button = document.getElementById('btn-search');
+    const originalHtml = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    button.disabled = true;
+
+    fetch(`/api/search-products?q=${encodeURIComponent(query)}`)
+        .then(response => response.json())
+        .then(products => {
+            const resultsList = document.getElementById('results-list');
+            const resultsContainer = document.getElementById('search-results');
+            
+            resultsList.innerHTML = '';
+            
+            if (products.error) {
+                resultsList.innerHTML = '<div class="list-group-item text-danger">Erreur: ' + products.error + '</div>';
+            } else if (products.length === 0) {
+                resultsList.innerHTML = '<div class="list-group-item text-muted">Aucun produit trouvé</div>';
+            } else {
+                products.forEach(product => {
+                    const item = document.createElement('div');
+                    item.className = 'list-group-item list-group-item-action';
+                    item.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">${product.nom}</h6>
+                                <small>Code: ${product.code_barre} | Stock: ${product.stock_actuel} | Prix: ${product.prix_vente} €</small>
+                            </div>
+                            <button class="btn btn-primary btn-sm" onclick="selectProduct(${product.id})">
+                                <i class="fas fa-cart-plus"></i> Ajouter
+                            </button>
+                        </div>
+                    `;
+                    resultsList.appendChild(item);
+                });
+            }
+            
+            resultsContainer.style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la recherche');
+        })
+        .finally(() => {
+            // Restaurer le bouton
+            button.innerHTML = originalHtml;
+            button.disabled = false;
+        });
+}
+
+function selectProduct(productId) {
+    // Afficher un indicateur de chargement
+    const resultsList = document.getElementById('results-list');
+    const originalContent = resultsList.innerHTML;
+    resultsList.innerHTML = '<div class="list-group-item text-center"><i class="fas fa-spinner fa-spin"></i> Chargement...</div>';
+
+    fetch(`/api/get-product/${productId}`)
+        .then(response => response.json())
+        .then(product => {
+            if (product.error) {
+                alert('Erreur: ' + product.error);
+                resultsList.innerHTML = originalContent;
+                return;
+            }
+            
+            currentProduct = product;
+            document.getElementById('available-stock').textContent = product.stock_actuel;
+            document.getElementById('product-quantity').max = product.stock_actuel;
+            document.getElementById('product-quantity').value = 1;
+            
+            const modal = new bootstrap.Modal(document.getElementById('quantityModal'));
+            modal.show();
+            
+            // Restaurer les résultats
+            searchProducts();
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la sélection du produit');
+            resultsList.innerHTML = originalContent;
+        });
+}
+
+// Gestion de la quantité
+document.getElementById('confirm-quantity').addEventListener('click', function() {
+    const quantity = parseInt(document.getElementById('product-quantity').value);
+    
+    if (isNaN(quantity) || quantity <= 0) {
+        alert('Quantité invalide');
+        return;
+    }
+    
+    if (quantity > currentProduct.stock_actuel) {
+        alert('Quantité demandée supérieure au stock disponible');
+        return;
+    }
+    
+    addToCart(currentProduct, quantity);
+    bootstrap.Modal.getInstance(document.getElementById('quantityModal')).hide();
+});
+
+function addToCart(product, quantity) {
+    const existingItem = cart.find(item => item.id === product.id);
+    
+    if (existingItem) {
+        // Vérifier si la nouvelle quantité dépasse le stock
+        const newTotalQuantity = existingItem.quantity + quantity;
+        if (newTotalQuantity > product.stock_actuel) {
+            alert(`Quantité totale (${newTotalQuantity}) supérieure au stock disponible (${product.stock_actuel}) pour ${product.nom}`);
+            return;
+        }
+        existingItem.quantity = newTotalQuantity;
+    } else {
+        cart.push({
+            id: product.id,
+            nom: product.nom,
+            code_barre: product.code_barre,
+            prix_vente: parseFloat(product.prix_vente),
+            quantity: quantity,
+            stock_actuel: product.stock_actuel
+        });
+    }
+    
+    updateCartDisplay();
+    alert(`✅ ${quantity} x ${product.nom} ajouté au panier`);
+}
+
+function updateCartDisplay() {
+    const cartEmpty = document.getElementById('cart-empty');
+    const cartItems = document.getElementById('cart-items');
+    const cartTableBody = document.getElementById('cart-table-body');
+    const cartTotal = document.getElementById('cart-total');
+    
+    if (cart.length === 0) {
+        cartEmpty.style.display = 'block';
+        cartItems.style.display = 'none';
+    } else {
+        cartEmpty.style.display = 'none';
+        cartItems.style.display = 'block';
+        
+        cartTableBody.innerHTML = '';
+        let total = 0;
+        
+        cart.forEach((item, index) => {
+            const itemTotal = item.prix_vente * item.quantity;
+            total += itemTotal;
+            
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${item.nom}</td>
+                <td>${item.prix_vente.toFixed(2)} €</td>
+                <td>
+                    <div class="input-group input-group-sm" style="width: 120px;">
+                        <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${index}, -1)">-</button>
+                        <input type="number" class="form-control text-center" value="${item.quantity}" min="1" max="${item.stock_actuel}" 
+                               onchange="updateQuantityInput(${index}, this.value)">
+                        <button class="btn btn-outline-secondary" type="button" onclick="updateQuantity(${index}, 1)">+</button>
+                    </div>
+                </td>
+                <td>${itemTotal.toFixed(2)} €</td>
+                <td>
+                    <button class="btn btn-danger btn-sm" onclick="removeFromCart(${index})" title="Supprimer">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </td>
+            `;
+            cartTableBody.appendChild(row);
+        });
+        
+        cartTotal.textContent = total.toFixed(2);
+        updateSummary(total);
+    }
+}
+
+function updateQuantity(index, change) {
+    const item = cart[index];
+    const newQuantity = item.quantity + change;
+    
+    if (newQuantity < 1) {
+        removeFromCart(index);
+        return;
+    }
+    
+    if (newQuantity > item.stock_actuel) {
+        alert(`Quantité maximale atteinte. Stock disponible: ${item.stock_actuel}`);
+        return;
+    }
+    
+    item.quantity = newQuantity;
+    updateCartDisplay();
+}
+
+function updateQuantityInput(index, newValue) {
+    const item = cart[index];
+    const newQuantity = parseInt(newValue);
+    
+    if (isNaN(newQuantity) || newQuantity < 1) {
+        item.quantity = 1;
+    } else if (newQuantity > item.stock_actuel) {
+        alert(`Quantité maximale atteinte. Stock disponible: ${item.stock_actuel}`);
+        item.quantity = item.stock_actuel;
+    } else {
+        item.quantity = newQuantity;
+    }
+    
+    updateCartDisplay();
+}
+
+function removeFromCart(index) {
+    if (confirm(`Voulez-vous supprimer ${cart[index].nom} du panier?`)) {
+        cart.splice(index, 1);
+        updateCartDisplay();
+    }
+}
+
+document.getElementById('clear-cart').addEventListener('click', function() {
+    if (cart.length === 0) {
+        alert('Le panier est déjà vide');
+        return;
+    }
+    
+    if (confirm('Voulez-vous vraiment vider tout le panier?')) {
+        cart = [];
+        updateCartDisplay();
+    }
+});
+
+function updateSummary(total) {
+    const tva = total * 0.055; // TVA 5.5%
+    const subtotal = total - tva;
+    
+    document.getElementById('summary-count').textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+    document.getElementById('summary-subtotal').textContent = subtotal.toFixed(2);
+    document.getElementById('summary-tva').textContent = tva.toFixed(2);
+    document.getElementById('summary-total').textContent = total.toFixed(2);
+}
+
+// Finalisation de la vente
+document.getElementById('finaliser-vente').addEventListener('click', function() {
+    // Valider le panier
+    const validation = validateCart();
+    if (!validation.valid) {
+        alert(validation.message);
+        return;
+    }
+    
+    const clientId = document.getElementById('select-client').value || null;
+    const paymentMethod = document.getElementById('payment-method').value;
+    const total = parseFloat(document.getElementById('cart-total').textContent);
+    
+    // Vérifier que le total est correct
+    if (total <= 0) {
+        alert('Erreur: Le montant total doit être supérieur à 0');
+        return;
+    }
+    
+    const saleData = {
+        client_id: clientId,
+        payment_method: paymentMethod,
+        items: cart,
+        total: total
+    };
+    
+    console.log("Données envoyées pour la vente:", saleData);
+    
+    // Afficher un indicateur de chargement
+    const button = this;
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Traitement...';
+    button.disabled = true;
+    
+    fetch('/api/create-sale', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(saleData)
+    })
+    .then(response => {
+        console.log("Statut de la réponse:", response.status);
+        if (!response.ok) {
+            throw new Error(`Erreur HTTP: ${response.status}`);
+        }
+        return response.json();
+    })
+    .then(data => {
+        console.log("Données reçues:", data);
+        
+        if (data.success) {
+            // Générer le reçu
+            generateReceipt(data, total);
+            
+            alert(`✅ Vente validée avec succès!\nNuméro: ${data.numero}\nMontant: ${total.toFixed(2)} €`);
+            
+            // Réinitialiser l'interface
+            cart = [];
+            updateCartDisplay();
+            document.getElementById('search-product').value = '';
+            document.getElementById('search-results').style.display = 'none';
+            document.getElementById('select-client').value = '';
+            document.getElementById('payment-method').value = 'especes';
+            
+        } else {
+            alert('❌ Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur complète:', error);
+        alert('❌ Erreur lors de l\'enregistrement de la vente: ' + error.message);
+    })
+    .finally(() => {
+        // Restaurer le bouton
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+});
+
+// Fonction pour générer un reçu
+function generateReceipt(venteData, total) {
+    const receiptWindow = window.open('', '_blank');
+    const receiptContent = `
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Reçu de vente - ${venteData.numero}</title>
+            <style>
+                body { 
+                    font-family: Arial, sans-serif; 
+                    margin: 20px; 
+                    max-width: 400px;
+                }
+                .header { 
+                    text-align: center; 
+                    border-bottom: 2px solid #000; 
+                    padding-bottom: 10px; 
+                    margin-bottom: 15px;
+                }
+                .info { 
+                    margin: 10px 0; 
+                    font-size: 14px;
+                }
+                .items { 
+                    width: 100%; 
+                    border-collapse: collapse; 
+                    margin: 15px 0; 
+                    font-size: 12px;
+                }
+                .items th, .items td { 
+                    border: 1px solid #ddd; 
+                    padding: 6px; 
+                    text-align: left; 
+                }
+                .items th {
+                    background-color: #f8f9fa;
+                }
+                .total { 
+                    font-weight: bold; 
+                    font-size: 1.1em; 
+                    text-align: right; 
+                    border-top: 2px solid #000;
+                    padding-top: 10px;
+                    margin-top: 10px;
+                }
+                .footer { 
+                    margin-top: 20px; 
+                    text-align: center; 
+                    font-size: 0.8em; 
+                    color: #666; 
+                }
+            </style>
+        </head>
+        <body>
+            <div class="header">
+                <h2 style="margin: 0;">PHARMA GESTION</h2>
+                <p style="margin: 5px 0;">123 Rue de la Pharmacie</p>
+                <p style="margin: 5px 0;">75001 Paris</p>
+                <p style="margin: 5px 0;">Tél: 01 23 45 67 89</p>
+            </div>
+            
+            <div class="info">
+                <p style="margin: 5px 0;"><strong>Reçu de vente:</strong> ${venteData.numero}</p>
+                <p style="margin: 5px 0;"><strong>Date:</strong> ${new Date().toLocaleString('fr-FR')}</p>
+            </div>
+            
+            <table class="items">
+                <thead>
+                    <tr>
+                        <th>Produit</th>
+                        <th>Qté</th>
+                        <th>Prix U.</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${cart.map(item => `
+                        <tr>
+                            <td>${item.nom}</td>
+                            <td>${item.quantity}</td>
+                            <td>${item.prix_vente.toFixed(2)} €</td>
+                            <td>${(item.prix_vente * item.quantity).toFixed(2)} €</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+            
+            <div class="total">
+                TOTAL: ${total.toFixed(2)} €
+            </div>
+            
+            <div class="footer">
+                <p style="margin: 5px 0;">Merci de votre visite !</p>
+                <p style="margin: 5px 0;">Ce reçu fait foi de vente</p>
+            </div>
+        </body>
+        </html>
+    `;
+    
+    receiptWindow.document.write(receiptContent);
+    receiptWindow.document.close();
+    
+    // Optionnel: Imprimer automatiquement
+    // receiptWindow.print();
+}
+
+// Gestion nouveau client
+document.getElementById('new-client-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const clientData = {
+        nom: formData.get('nom'),
+        prenom: formData.get('prenom'),
+        telephone: formData.get('telephone'),
+        email: formData.get('email')
+    };
+    
+    // Validation des données
+    if (!clientData.nom || !clientData.prenom) {
+        alert('Le nom et le prénom sont obligatoires');
+        return;
+    }
+    
+    fetch('/api/create-client', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(clientData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('✅ Client ajouté avec succès!');
+            // Fermer le modal
+            bootstrap.Modal.getInstance(document.getElementById('addClientModal')).hide();
+            // Réinitialiser le formulaire
+            document.getElementById('new-client-form').reset();
+            // Recharger la page pour mettre à jour la liste des clients
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        } else {
+            alert('❌ Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('❌ Erreur lors de l\'ajout du client');
+    });
+});
+
+// Initialisation
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Interface de vente initialisée');
+});
+</script>
+{% endblock %}

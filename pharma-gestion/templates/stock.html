@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Gestion du Stock - Pharma Gestion{% endblock %}
+{% block page_title %}Gestion du Stock{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">État du stock</h5>
+                <div>
+                    <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addStockModal">
+                        <i class="fas fa-plus"></i> Approvisionnement
+                    </button>
+                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#exportStockModal">
+                        <i class="fas fa-download"></i> Exporter
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Produit</th>
+                                <th>Catégorie</th>
+                                <th>Stock actuel</th>
+                                <th>Seuil alerte</th>
+                                <th>Statut</th>
+                                <th>Dernière mise à jour</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in stock %}
+                            <tr>
+                                <td>{{ item.nom }}</td>
+                                <td>{{ item.categorie }}</td>
+                                <td>
+                                    <span class="badge {% if item.stock_actuel <= item.stock_minimal %}bg-danger{% elif item.stock_actuel <= item.stock_minimal * 2 %}bg-warning{% else %}bg-success{% endif %}">
+                                        {{ item.stock_actuel }}
+                                    </span>
+                                </td>
+                                <td>{{ item.stock_minimal }}</td>
+                                <td>
+                                    {% if item.stock_actuel <= item.stock_minimal %}
+                                    <span class="badge bg-danger">CRITIQUE</span>
+                                    {% elif item.stock_actuel <= item.stock_minimal * 2 %}
+                                    <span class="badge bg-warning">FAIBLE</span>
+                                    {% else %}
+                                    <span class="badge bg-success">NORMAL</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ item.date_creation.strftime('%d/%m/%Y') if item.date_creation else 'N/A' }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#adjustStockModal{{ item.id }}">
+                                        <i class="fas fa-edit"></i> Ajuster
+                                    </button>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" class="text-center">Aucun produit en stock</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <!-- Statistiques du stock -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Statistiques du stock</h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-danger">
+                    <strong>{{ stats.critiques }}</strong> produits en stock critique
+                </div>
+                <div class="alert alert-warning">
+                    <strong>{{ stats.faibles }}</strong> produits en stock faible
+                </div>
+                <div class="alert alert-success">
+                    <strong>{{ stats.normaux }}</strong> produits en stock normal
+                </div>
+                
+                <div class="progress mb-3" style="height: 20px;">
+                    <div class="progress-bar bg-danger" style="width: {{ stats.pourcentage_critique }}%">
+                        Critique: {{ "%.1f"|format(stats.pourcentage_critique) }}%
+                    </div>
+                    <div class="progress-bar bg-warning" style="width: {{ stats.pourcentage_faible }}%">
+                        Faible: {{ "%.1f"|format(stats.pourcentage_faible) }}%
+                    </div>
+                    <div class="progress-bar bg-success" style="width: {{ stats.pourcentage_normal }}%">
+                        Normal: {{ "%.1f"|format(stats.pourcentage_normal) }}%
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Alertes stock -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0">Alertes stock</h5>
+            </div>
+            <div class="card-body">
+                {% for item in stock %}
+                    {% if item.stock_actuel <= item.stock_minimal %}
+                    <div class="alert alert-danger">
+                        <strong>{{ item.nom }}</strong><br>
+                        Stock: {{ item.stock_actuel }} (Seuil: {{ item.stock_minimal }})
+                    </div>
+                    {% endif %}
+                {% else %}
+                    <div class="alert alert-success">
+                        Aucune alerte de stock
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Approvisionnement -->
+<div class="modal fade" id="addStockModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Approvisionnement stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="#">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Produit</label>
+                        <select class="form-select" name="produit_id" required>
+                            <option value="">Sélectionner un produit...</option>
+                            {% for item in stock %}
+                            <option value="{{ item.id }}">{{ item.nom }} (Stock: {{ item.stock_actuel }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Quantité à ajouter</label>
+                        <input type="number" class="form-control" name="quantite" required min="1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Fournisseur</label>
+                        <select class="form-select" name="fournisseur_id">
+                            <option value="">Sélectionner un fournisseur...</option>
+                            <!-- Les fournisseurs seront ajoutés dynamiquement -->
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Valider</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

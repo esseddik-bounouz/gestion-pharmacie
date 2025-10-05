@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+
+{% block title %}Rapports - Pharma Gestion{% endblock %}
+{% block page_title %}Rapports et Statistiques{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Générer un rapport</h5>
+            </div>
+            <div class="card-body">
+                <form id="report-form">
+                    <div class="mb-3">
+                        <label class="form-label">Type de rapport *</label>
+                        <select class="form-select" name="type_rapport" required>
+                            <option value="">Sélectionner...</option>
+                            <option value="ventes">Rapport des ventes</option>
+                            <option value="stock">État du stock</option>
+                            <option value="clients">Rapport clients</option>
+                            <option value="produits">Produits populaires</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Période *</label>
+                        <select class="form-select" name="periode" id="periode-select" required>
+                            <option value="today">Aujourd'hui</option>
+                            <option value="week">Cette semaine</option>
+                            <option value="month">Ce mois</option>
+                            <option value="year">Cette année</option>
+                            <option value="custom">Personnalisée</option>
+                        </select>
+                    </div>
+                    <div class="mb-3 custom-date" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label">Date début</label>
+                                <input type="date" class="form-control" name="date_debut" id="date_debut">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Date fin</label>
+                                <input type="date" class="form-control" name="date_fin" id="date_fin">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Format d'export</label>
+                        <select class="form-select" name="format">
+                            <option value="html">HTML (affichage)</option>
+                            <option value="excel">Excel</option>
+                            <option value="csv">CSV</option>
+                            <option value="pdf">PDF</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100" id="generate-report-btn">
+                        <i class="fas fa-download"></i> Générer le rapport
+                    </button>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Statistiques rapides -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">Statistiques du jour</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <h5 class="text-primary" id="today-sales">0</h5>
+                        <small>Ventes aujourd'hui</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <h5 class="text-success" id="today-revenue">0.00 €</h5>
+                        <small>Chiffre d'affaire</small>
+                    </div>
+                    <div class="col-6">
+                        <h5 class="text-warning" id="critical-stock">0</h5>
+                        <small>Stocks critiques</small>
+                    </div>
+                    <div class="col-6">
+                        <h5 class="text-info" id="total-products">0</h5>
+                        <small>Produits total</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <!-- Résultats du rapport -->
+        <div id="report-results" style="display: none;">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0" id="report-title">Rapport</h5>
+                    <div>
+                        <button class="btn btn-sm btn-success" id="print-report">
+                            <i class="fas fa-print"></i> Imprimer
+                        </button>
+                        <button class="btn btn-sm btn-primary" id="export-report">
+                            <i class="fas fa-download"></i> Exporter
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body" id="report-content">
+                    <!-- Le contenu du rapport sera inséré ici -->
+                </div>
+            </div>
+        </div>
+        
+        <!-- Aperçu par défaut -->
+        <div id="default-preview">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Rapports disponibles</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-chart-line fa-3x text-primary mb-3"></i>
+                                    <h5>Rapport des Ventes</h5>
+                                    <p class="text-muted">Analyse des ventes, chiffre d'affaire, produits populaires</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-boxes fa-3x text-warning mb-3"></i>
+                                    <h5>État du Stock</h5>
+                                    <p class="text-muted">Niveaux de stock, alertes, valeur du stock</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-users fa-3x text-info mb-3"></i>
+                                    <h5>Rapport Clients</h5>
+                                    <p class="text-muted">Clients fidèles, nouveaux clients, analyse comportementale</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6 mb-4">
+                            <div class="card h-100">
+                                <div class="card-body text-center">
+                                    <i class="fas fa-star fa-3x text-success mb-3"></i>
+                                    <h5>Produits Populaires</h5>
+                                    <p class="text-muted">Produits les plus vendus, rentabilité, marge</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Gestion des dates personnalisées
+    const periodeSelect = document.getElementById('periode-select');
+    const customDateDiv = document.querySelector('.custom-date');
+    
+    periodeSelect.addEventListener('change', function() {
+        if (this.value === 'custom') {
+            customDateDiv.style.display = 'block';
+        } else {
+            customDateDiv.style.display = 'none';
+        }
+    });
+    
+    // Charger les statistiques du jour
+    loadTodayStats();
+    
+    // Soumission du formulaire
+    document.getElementById('report-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        generateReport();
+    });
+    
+    // Imprimer le rapport
+    document.getElementById('print-report').addEventListener('click', function() {
+        window.print();
+    });
+});
+
+function loadTodayStats() {
+    fetch('/dashboard-data')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                document.getElementById('today-sales').textContent = data.stats.total_ventes;
+                document.getElementById('today-revenue').textContent = data.stats.ca_du_jour + ' €';
+                document.getElementById('critical-stock').textContent = data.stats.produits_critiques;
+                document.getElementById('total-products').textContent = data.stats.total_produits;
+            }
+        })
+        .catch(error => {
+            console.error('Erreur chargement stats:', error);
+        });
+}
+
+function generateReport() {
+    const form = document.getElementById('report-form');
+    const formData = new FormData(form);
+    const reportData = {
+        type_rapport: formData.get('type_rapport'),
+        periode: formData.get('periode'),
+        format: formData.get('format'),
+        date_debut: formData.get('date_debut'),
+        date_fin: formData.get('date_fin')
+    };
+    
+    // Validation
+    if (!reportData.type_rapport) {
+        alert('Veuillez sélectionner un type de rapport');
+        return;
+    }
+    
+    const button = document.getElementById('generate-report-btn');
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Génération...';
+    button.disabled = true;
+    
+    fetch('/api/generate-report', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(reportData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            if (data.download_url) {
+                // Téléchargement direct pour les formats Excel/CSV/PDF
+                window.location.href = data.download_url;
+                alert('Rapport généré avec succès! Téléchargement en cours...');
+            } else {
+                // Affichage HTML
+                displayReport(data.report_html);
+            }
+        } else {
+            alert('Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('Erreur lors de la génération du rapport');
+    })
+    .finally(() => {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+}
+
+function displayReport(htmlContent) {
+    document.getElementById('default-preview').style.display = 'none';
+    document.getElementById('report-results').style.display = 'block';
+    document.getElementById('report-content').innerHTML = htmlContent;
+}
+</script>
+{% endblock %}

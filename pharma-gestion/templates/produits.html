@@ -1,0 +1,753 @@
+{% extends "base.html" %}
+
+{% block title %}Gestion des Produits - Pharma Gestion{% endblock %}
+{% block page_title %}Gestion des Produits{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Liste des Produits</h5>
+                <div>
+                    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addProductModal">
+                        <i class="fas fa-plus"></i> Nouveau Produit
+                    </button>
+                    <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#returnProductModal">
+                        <i class="fas fa-undo"></i> Retour Client
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <!-- Filtres et recherche -->
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <input type="text" class="form-control" id="search-product" placeholder="Rechercher un produit...">
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="filter-category">
+                            <option value="">Toutes les catégories</option>
+                            <option value="medicament">Médicament</option>
+                            <option value="parapharmacie">Parapharmacie</option>
+                            <option value="cosmetique">Cosmétique</option>
+                            <option value="hygiene">Hygiène</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select class="form-select" id="filter-stock">
+                            <option value="">Tous les stocks</option>
+                            <option value="critique">Stock critique</option>
+                            <option value="faible">Stock faible</option>
+                            <option value="normal">Stock normal</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-outline-secondary w-100" id="btn-reset-filters">
+                            <i class="fas fa-refresh"></i> Réinitialiser
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tableau des produits -->
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Code Barre</th>
+                                <th>Nom</th>
+                                <th>Catégorie</th>
+                                <th>Prix Achat</th>
+                                <th>Prix Vente</th>
+                                <th>Stock Actuel</th>
+                                <th>Stock Minimal</th>
+                                <th>Statut</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-table-body">
+                            {% for produit in produits %}
+                            <tr data-product-id="{{ produit.id }}">
+                                <td>{{ produit.code_barre }}</td>
+                                <td>
+                                    <strong>{{ produit.nom }}</strong>
+                                    {% if produit.dci %}
+                                    <br><small class="text-muted">{{ produit.dci }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>{{ produit.categorie or 'Non spécifié' }}</td>
+                                <td>{{ produit.prix_achat }} €</td>
+                                <td>
+                                    <strong>{{ produit.prix_vente }} €</strong>
+                                </td>
+                                <td>
+                                    <span class="badge {% if produit.stock_actuel <= produit.stock_minimal %}bg-danger{% elif produit.stock_actuel <= produit.stock_minimal * 2 %}bg-warning{% else %}bg-success{% endif %}">
+                                        {{ produit.stock_actuel }}
+                                    </span>
+                                </td>
+                                <td>{{ produit.stock_minimal }}</td>
+                                <td>
+                                    {% if produit.stock_actuel <= produit.stock_minimal %}
+                                    <span class="badge bg-danger">CRITIQUE</span>
+                                    {% elif produit.stock_actuel <= produit.stock_minimal * 2 %}
+                                    <span class="badge bg-warning">FAIBLE</span>
+                                    {% else %}
+                                    <span class="badge bg-success">NORMAL</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-info" onclick="editProduct({{ produit.id }})" title="Modifier">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-warning" onclick="adjustStock({{ produit.id }})" title="Ajuster le stock">
+                                            <i class="fas fa-boxes"></i>
+                                        </button>
+                                        <button class="btn btn-danger" onclick="deleteProduct({{ produit.id }})" title="Supprimer">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="9" class="text-center py-4">
+                                    <i class="fas fa-box-open fa-2x text-muted mb-3"></i>
+                                    <p class="text-muted">Aucun produit trouvé</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Retour Client -->
+<div class="modal fade" id="returnProductModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Retour Client</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i>
+                    Cette fonction permet de remettre des produits en stock suite à un retour client.
+                </div>
+
+                <!-- Recherche du produit à retourner -->
+                <div class="mb-4">
+                    <label class="form-label">Rechercher le produit à retourner</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="search-return-product" 
+                               placeholder="Code barre ou nom du produit...">
+                        <button class="btn btn-primary" type="button" id="btn-search-return">
+                            <i class="fas fa-search"></i> Rechercher
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Résultats de recherche -->
+                <div id="return-search-results" class="mb-4" style="display: none;">
+                    <h6>Résultats de recherche :</h6>
+                    <div id="return-results-list" class="list-group"></div>
+                </div>
+
+                <!-- Produits à retourner -->
+                <div class="card">
+                    <div class="card-header">
+                        <h6 class="mb-0">Produits à remettre en stock</h6>
+                    </div>
+                    <div class="card-body">
+                        <div id="return-empty" class="text-center py-4">
+                            <i class="fas fa-undo fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">Aucun produit sélectionné pour le retour</p>
+                        </div>
+                        <div id="return-items" style="display: none;">
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>Produit</th>
+                                        <th>Quantité à retourner</th>
+                                        <th>Raison</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="return-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informations du retour -->
+                <div class="row mt-3">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Numéro de vente originale (optionnel)</label>
+                            <input type="text" class="form-control" id="original-sale-number" 
+                                   placeholder="Ex: VNT-20231201-0001">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Raison du retour</label>
+                            <select class="form-select" id="return-reason">
+                                <option value="client_change_mind">Client a changé d'avis</option>
+                                <option value="defective_product">Produit défectueux</option>
+                                <option value="wrong_product">Mauvais produit vendu</option>
+                                <option value="expired_product">Produit périmé</option>
+                                <option value="other">Autre raison</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Commentaire (optionnel)</label>
+                    <textarea class="form-control" id="return-comment" rows="2" 
+                              placeholder="Détails supplémentaires sur le retour..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-success" id="confirm-return">
+                    <i class="fas fa-check"></i> Valider le Retour
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajustement Stock -->
+<div class="modal fade" id="adjustStockModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ajustement du Stock</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Produit</label>
+                    <input type="text" class="form-control" id="adjust-product-name" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Stock actuel</label>
+                    <input type="number" class="form-control" id="adjust-current-stock" readonly>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Type d'ajustement</label>
+                    <select class="form-select" id="adjust-type">
+                        <option value="add">Ajouter au stock</option>
+                        <option value="remove">Retirer du stock</option>
+                        <option value="set">Définir le stock</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Quantité</label>
+                    <input type="number" class="form-control" id="adjust-quantity" min="1" value="1">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Raison</label>
+                    <input type="text" class="form-control" id="adjust-reason" 
+                           placeholder="Inventaire, correction, etc.">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" id="confirm-adjust">Appliquer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajout Produit -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nouveau Produit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="new-product-form">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Code Barre *</label>
+                                <input type="text" class="form-control" name="code_barre" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Nom *</label>
+                                <input type="text" class="form-control" name="nom" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">DCI</label>
+                                <input type="text" class="form-control" name="dci">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Catégorie</label>
+                                <select class="form-select" name="categorie">
+                                    <option value="">Sélectionner...</option>
+                                    <option value="medicament">Médicament</option>
+                                    <option value="parapharmacie">Parapharmacie</option>
+                                    <option value="cosmetique">Cosmétique</option>
+                                    <option value="hygiene">Hygiène</option>
+                                    <option value="autre">Autre</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Prix d'achat *</label>
+                                <input type="number" step="0.01" class="form-control" name="prix_achat" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Prix de vente *</label>
+                                <input type="number" step="0.01" class="form-control" name="prix_vente" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Taux TVA (%)</label>
+                                <input type="number" step="0.1" class="form-control" name="taux_tva" value="5.5">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Stock initial</label>
+                                <input type="number" class="form-control" name="stock_actuel" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Stock minimal d'alerte</label>
+                                <input type="number" class="form-control" name="stock_minimal" value="10">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let returnCart = [];
+let currentReturnProduct = null;
+let currentAdjustProduct = null;
+
+// Filtrage des produits
+document.getElementById('search-product').addEventListener('input', filterProducts);
+document.getElementById('filter-category').addEventListener('change', filterProducts);
+document.getElementById('filter-stock').addEventListener('change', filterProducts);
+document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
+
+function filterProducts() {
+    const searchTerm = document.getElementById('search-product').value.toLowerCase();
+    const categoryFilter = document.getElementById('filter-category').value;
+    const stockFilter = document.getElementById('filter-stock').value;
+    
+    const rows = document.querySelectorAll('#products-table-body tr');
+    
+    rows.forEach(row => {
+        const productName = row.cells[1].textContent.toLowerCase();
+        const productCategory = row.cells[2].textContent.toLowerCase();
+        const stockBadge = row.cells[5].querySelector('.badge');
+        const stockStatus = row.cells[7].textContent.toLowerCase();
+        
+        let showRow = true;
+        
+        // Filtre par recherche
+        if (searchTerm && !productName.includes(searchTerm)) {
+            showRow = false;
+        }
+        
+        // Filtre par catégorie
+        if (categoryFilter && productCategory !== categoryFilter) {
+            showRow = false;
+        }
+        
+        // Filtre par stock
+        if (stockFilter) {
+            if (stockFilter === 'critique' && !stockStatus.includes('critique')) {
+                showRow = false;
+            } else if (stockFilter === 'faible' && !stockStatus.includes('faible')) {
+                showRow = false;
+            } else if (stockFilter === 'normal' && !stockStatus.includes('normal')) {
+                showRow = false;
+            }
+        }
+        
+        row.style.display = showRow ? '' : 'none';
+    });
+}
+
+function resetFilters() {
+    document.getElementById('search-product').value = '';
+    document.getElementById('filter-category').value = '';
+    document.getElementById('filter-stock').value = '';
+    filterProducts();
+}
+
+// Gestion des retours clients
+document.getElementById('btn-search-return').addEventListener('click', searchReturnProducts);
+
+function searchReturnProducts() {
+    const query = document.getElementById('search-return-product').value.trim();
+    if (!query) {
+        alert('Veuillez entrer un terme de recherche');
+        return;
+    }
+
+    fetch(`/api/search-products?q=${encodeURIComponent(query)}`)
+        .then(response => response.json())
+        .then(products => {
+            const resultsList = document.getElementById('return-results-list');
+            const resultsContainer = document.getElementById('return-search-results');
+            
+            resultsList.innerHTML = '';
+            
+            if (products.error) {
+                resultsList.innerHTML = '<div class="list-group-item text-danger">Erreur: ' + products.error + '</div>';
+            } else if (products.length === 0) {
+                resultsList.innerHTML = '<div class="list-group-item text-muted">Aucun produit trouvé</div>';
+            } else {
+                products.forEach(product => {
+                    const item = document.createElement('div');
+                    item.className = 'list-group-item list-group-item-action';
+                    item.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">${product.nom}</h6>
+                                <small>Code: ${product.code_barre} | Stock actuel: ${product.stock_actuel}</small>
+                            </div>
+                            <button class="btn btn-success btn-sm" onclick="addToReturn(${product.id})">
+                                <i class="fas fa-undo"></i> Retourner
+                            </button>
+                        </div>
+                    `;
+                    resultsList.appendChild(item);
+                });
+            }
+            
+            resultsContainer.style.display = 'block';
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            alert('Erreur lors de la recherche');
+        });
+}
+
+function addToReturn(productId) {
+    fetch(`/api/get-product/${productId}`)
+        .then(response => response.json())
+        .then(product => {
+            if (product.error) {
+                alert('Erreur: ' + product.error);
+                return;
+            }
+            
+            // Vérifier si le produit est déjà dans la liste des retours
+            const existingItem = returnCart.find(item => item.id === product.id);
+            
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                returnCart.push({
+                    id: product.id,
+                    nom: product.nom,
+                    code_barre: product.code_barre,
+                    quantity: 1,
+                    reason: document.getElementById('return-reason').value
+                });
+            }
+            
+            updateReturnDisplay();
+            alert(`Produit "${product.nom}" ajouté au retour`);
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            alert('Erreur lors de l\'ajout du produit');
+        });
+}
+
+function updateReturnDisplay() {
+    const returnEmpty = document.getElementById('return-empty');
+    const returnItems = document.getElementById('return-items');
+    const returnTableBody = document.getElementById('return-table-body');
+    
+    if (returnCart.length === 0) {
+        returnEmpty.style.display = 'block';
+        returnItems.style.display = 'none';
+    } else {
+        returnEmpty.style.display = 'none';
+        returnItems.style.display = 'block';
+        
+        returnTableBody.innerHTML = '';
+        
+        returnCart.forEach((item, index) => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${item.nom}</td>
+                <td>
+                    <input type="number" class="form-control form-control-sm" 
+                           value="${item.quantity}" min="1" 
+                           onchange="updateReturnQuantity(${index}, this.value)">
+                </td>
+                <td>
+                    <select class="form-select form-select-sm" onchange="updateReturnReason(${index}, this.value)">
+                        <option value="client_change_mind" ${item.reason === 'client_change_mind' ? 'selected' : ''}>Client a changé d'avis</option>
+                        <option value="defective_product" ${item.reason === 'defective_product' ? 'selected' : ''}>Produit défectueux</option>
+                        <option value="wrong_product" ${item.reason === 'wrong_product' ? 'selected' : ''}>Mauvais produit</option>
+                        <option value="expired_product" ${item.reason === 'expired_product' ? 'selected' : ''}>Produit périmé</option>
+                        <option value="other" ${item.reason === 'other' ? 'selected' : ''}>Autre</option>
+                    </select>
+                </td>
+                <td>
+                    <button class="btn btn-danger btn-sm" onclick="removeFromReturn(${index})">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            `;
+            returnTableBody.appendChild(row);
+        });
+    }
+}
+
+function updateReturnQuantity(index, newQuantity) {
+    returnCart[index].quantity = parseInt(newQuantity) || 1;
+}
+
+function updateReturnReason(index, newReason) {
+    returnCart[index].reason = newReason;
+}
+
+function removeFromReturn(index) {
+    if (confirm(`Supprimer "${returnCart[index].nom}" de la liste des retours?`)) {
+        returnCart.splice(index, 1);
+        updateReturnDisplay();
+    }
+}
+
+// Validation du retour
+document.getElementById('confirm-return').addEventListener('click', function() {
+    if (returnCart.length === 0) {
+        alert('Aucun produit à retourner');
+        return;
+    }
+    
+    const returnData = {
+        products: returnCart,
+        original_sale: document.getElementById('original-sale-number').value,
+        reason: document.getElementById('return-reason').value,
+        comment: document.getElementById('return-comment').value
+    };
+    
+    // Afficher un indicateur de chargement
+    const button = this;
+    const originalText = button.innerHTML;
+    button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Traitement...';
+    button.disabled = true;
+    
+    fetch('/api/process-return', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(returnData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('✅ Retour traité avec succès! Les produits ont été remis en stock.');
+            // Réinitialiser le modal
+            returnCart = [];
+            updateReturnDisplay();
+            document.getElementById('return-search-results').style.display = 'none';
+            document.getElementById('search-return-product').value = '';
+            document.getElementById('original-sale-number').value = '';
+            document.getElementById('return-comment').value = '';
+            
+            // Fermer le modal
+            bootstrap.Modal.getInstance(document.getElementById('returnProductModal')).hide();
+            
+            // Recharger la page pour voir les stocks mis à jour
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+            
+        } else {
+            alert('❌ Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('❌ Erreur lors du traitement du retour');
+    })
+    .finally(() => {
+        button.innerHTML = originalText;
+        button.disabled = false;
+    });
+});
+
+// Gestion de l'ajustement de stock
+function adjustStock(productId) {
+    // Récupérer les informations du produit
+    const row = document.querySelector(`tr[data-product-id="${productId}"]`);
+    const productName = row.cells[1].textContent;
+    const currentStock = parseInt(row.cells[5].querySelector('.badge').textContent);
+    
+    document.getElementById('adjust-product-name').value = productName;
+    document.getElementById('adjust-current-stock').value = currentStock;
+    document.getElementById('adjust-quantity').value = 1;
+    document.getElementById('adjust-reason').value = '';
+    
+    currentAdjustProduct = productId;
+    
+    const modal = new bootstrap.Modal(document.getElementById('adjustStockModal'));
+    modal.show();
+}
+
+document.getElementById('confirm-adjust').addEventListener('click', function() {
+    const quantity = parseInt(document.getElementById('adjust-quantity').value);
+    const type = document.getElementById('adjust-type').value;
+    const reason = document.getElementById('adjust-reason').value;
+    
+    if (isNaN(quantity) || quantity <= 0) {
+        alert('Quantité invalide');
+        return;
+    }
+    
+    if (!reason.trim()) {
+        alert('Veuillez spécifier une raison pour cet ajustement');
+        return;
+    }
+    
+    const adjustData = {
+        product_id: currentAdjustProduct,
+        quantity: quantity,
+        type: type,
+        reason: reason
+    };
+    
+    fetch('/api/adjust-stock', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(adjustData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('✅ Stock ajusté avec succès!');
+            bootstrap.Modal.getInstance(document.getElementById('adjustStockModal')).hide();
+            location.reload();
+        } else {
+            alert('❌ Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('❌ Erreur lors de l\'ajustement du stock');
+    });
+});
+
+// Gestion de la suppression
+function deleteProduct(productId) {
+    if (confirm('Êtes-vous sûr de vouloir supprimer ce produit? Cette action est irréversible.')) {
+        fetch(`/api/delete-product/${productId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('✅ Produit supprimé avec succès!');
+                location.reload();
+            } else {
+                alert('❌ Erreur: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            alert('❌ Erreur lors de la suppression du produit');
+        });
+    }
+}
+
+// Édition de produit (simplifiée)
+function editProduct(productId) {
+    alert(`Fonction d'édition du produit ${productId} - À implémenter`);
+    // Ici vous pouvez ouvrir un modal d'édition similaire au modal d'ajout
+}
+
+// Gestion du formulaire d'ajout de produit
+document.getElementById('new-product-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const productData = {
+        code_barre: formData.get('code_barre'),
+        nom: formData.get('nom'),
+        dci: formData.get('dci'),
+        categorie: formData.get('categorie'),
+        prix_achat: parseFloat(formData.get('prix_achat')),
+        prix_vente: parseFloat(formData.get('prix_vente')),
+        taux_tva: parseFloat(formData.get('taux_tva')),
+        stock_actuel: parseInt(formData.get('stock_actuel')),
+        stock_minimal: parseInt(formData.get('stock_minimal'))
+    };
+    
+    fetch('/api/create-product', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(productData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('✅ Produit ajouté avec succès!');
+            bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
+            this.reset();
+            location.reload();
+        } else {
+            alert('❌ Erreur: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Erreur:', error);
+        alert('❌ Erreur lors de l\'ajout du produit');
+    });
+});
+
+// Initialisation
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('Interface de gestion des produits initialisée');
+});
+</script>
+{% endblock %}

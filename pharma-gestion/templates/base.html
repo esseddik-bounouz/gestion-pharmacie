@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Pharma Gestion{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+    .sidebar {
+        min-height: 100vh;
+        background: linear-gradient(135deg, #107e41 0%, #53f398 100%);
+        color: white;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 250px;
+        padding-top: 20px;
+        z-index: 1000;
+    }
+    
+    .sidebar-header {
+        text-align: center;
+        padding: 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        margin-bottom: 20px;
+    }
+    
+    .sidebar-header h4 {
+        color: white;
+        margin-bottom: 15px;
+        font-weight: bold;
+    }
+    
+    .user-profile {
+        text-align: center;
+        margin-bottom: 20px;
+    }
+    
+    .user-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: #afffb2;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+        margin: 0 auto 10px;
+        overflow: hidden;
+        border: 3px solid #c8e6c9;
+    }
+    
+    .user-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .user-name {
+        color: white;
+        font-weight: 500;
+        margin-bottom: 5px;
+    }
+    
+    .user-role {
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 0.9rem;
+    }
+    
+    .sidebar .nav-link {
+        color: rgba(255, 255, 255, 0.9);
+        padding: 12px 20px;
+        margin: 4px 0;
+        border-radius: 4px;
+        transition: all 0.3s;
+    }
+    
+    .sidebar .nav-link:hover, .sidebar .nav-link.active {
+        background-color: rgba(255, 255, 255, 0.15);
+        color: white;
+        border-left: 4px solid #c8e6c9;
+    }
+    
+    .sidebar .nav-link i {
+        margin-right: 10px;
+        width: 20px;
+        text-align: center;
+    }
+    
+    .main-content {
+        margin-left: 250px;
+        padding: 20px;
+        background-color: #f8fdf8;
+        min-height: 100vh;
+    }
+    
+    .navbar {
+        background-color: white;
+        box-shadow: 0 2px 4px rgba(46, 125, 50, 0.1);
+        border-bottom: 2px solid #e8f5e8;
+    }
+    
+    .card {
+        border: none;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(46, 125, 50, 0.1);
+        margin-bottom: 20px;
+        border: 1px solid #e8f5e8;
+    }
+    
+    .card-header {
+        background: linear-gradient(135deg, #17b186, hsl(161, 38%, 57%));
+        color: white;
+        border-radius: 10px 10px 0 0 !important;
+    }
+    
+    .stat-card {
+        text-align: center;
+        padding: 20px;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(46, 125, 50, 0.1);
+        border-left: 4px solid #4caf50;
+    }
+    
+    .stat-card i {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+        color: #2c7e2e;
+    }
+    
+    .stat-card h3 {
+        font-size: 2rem;
+        margin: 0;
+        color: #7ad17e;
+    }
+    
+    .stat-card p {
+        color: #6c757d;
+        margin: 0;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .sidebar {
+            width: 100%;
+            position: relative;
+            min-height: auto;
+        }
+        
+        .main-content {
+            margin-left: 0;
+        }
+    }
+</style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <!-- En-tête avec le nom de l'application -->
+        <div class="sidebar-header">
+            <h4><i class="fas fa-clinic-medical"></i> Pharma Gestion</h4>
+        </div>
+        
+        <!-- Photo et informations utilisateur -->
+        <div class="user-profile">
+            <div class="user-avatar">
+                <!-- Remplacez "chemin/vers/votre-photo.jpg" par le chemin réel de votre photo -->
+                <img src="{{ url_for('static', filename='images/profile.jpg') }}" alt="Photo de profil" 
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                <div class="fallback-avatar" style="display: none; width: 100%; height: 100%; align-items: center; justify-content: center;">
+                    <i class="fas fa-user fa-2x"></i>
+                </div>
+            </div>
+            <div class="user-name">{{ session.get('nom_complet', 'Utilisateur') }}</div>
+            <div class="user-role">{{ session.get('role', 'Utilisateur') }}</div>
+        </div>
+        
+        <!-- Navigation -->
+        <nav class="nav flex-column px-3">
+            <a class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard') }}">
+                <i class="fas fa-tachometer-alt"></i> Tableau de bord
+            </a>
+            <a class="nav-link {% if request.endpoint == 'produits' %}active{% endif %}" href="{{ url_for('produits') }}">
+                <i class="fas fa-pills"></i> Produits
+            </a>
+            <a class="nav-link {% if request.endpoint == 'stock' %}active{% endif %}" href="{{ url_for('stock') }}">
+                <i class="fas fa-boxes"></i> Stock
+            </a>
+            <a class="nav-link {% if request.endpoint == 'ventes' %}active{% endif %}" href="{{ url_for('ventes') }}">
+                <i class="fas fa-shopping-cart"></i> Ventes
+            </a>
+            <a class="nav-link {% if request.endpoint == 'clients' %}active{% endif %}" href="{{ url_for('clients') }}">
+                <i class="fas fa-users"></i> Clients
+            </a>
+            <a class="nav-link {% if request.endpoint == 'fournisseurs' %}active{% endif %}" href="{{ url_for('fournisseurs') }}">
+                <i class="fas fa-truck"></i> Fournisseurs
+            </a>
+            <a class="nav-link {% if request.endpoint == 'rapports' %}active{% endif %}" href="{{ url_for('rapports') }}">
+                <i class="fas fa-chart-bar"></i> Rapports
+            </a>
+            <a class="nav-link {% if request.endpoint == 'settings' %}active{% endif %}" href="{{ url_for('settings') }}">
+                <i class="fas fa-cog"></i> Paramètres
+            </a>
+            <a class="nav-link" href="{{ url_for('logout') }}">
+                <i class="fas fa-sign-out-alt"></i> Déconnexion
+            </a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Navbar simplifiée -->
+        <nav class="navbar navbar-expand-lg mb-4">
+            <div class="container-fluid">
+                <span class="navbar-brand">{% block page_title %}{% endblock %}</span>
+                <div class="d-flex align-items-center">
+                    <small class="text-muted me-3" id="current-time"></small>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Messages Flash -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <!-- Content -->
+        <div class="container-fluid">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Scripts communs
+        document.addEventListener('DOMContentLoaded', function() {
+            // Auto-dismiss alerts after 5 seconds
+            setTimeout(function() {
+                var alerts = document.querySelectorAll('.alert');
+                alerts.forEach(function(alert) {
+                    new bootstrap.Alert(alert).close();
+                });
+            }, 5000);
+            
+            // Mettre à jour l'heure
+            function updateTime() {
+                const now = new Date();
+                const timeElement = document.getElementById('current-time');
+                if (timeElement) {
+                    timeElement.textContent = now.toLocaleDateString('fr-FR') + ' ' + 
+                                           now.toLocaleTimeString('fr-FR', {hour: '2-digit', minute:'2-digit'});
+                }
+            }
+            
+            updateTime(); // Initial call
+            setInterval(updateTime, 60000); // Update every minute
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de Bord - Pharma Gestion{% endblock %}
+{% block page_title %}Tableau de Bord{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Statistiques -->
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <i class="fas fa-pills"></i>
+            <h3>{{ stats.total_produits }}</h3>
+            <p>Produits</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <i class="fas fa-shopping-cart"></i>
+            <h3>{{ stats.total_ventes }}</h3>
+            <p>Ventes du jour</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <i class="fas fa-euro-sign"></i>
+            <h3>{{ "%.2f"|format(stats.ca_du_jour) }} €</h3>
+            <p>Chiffre d'affaire</p>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card stat-card">
+            <i class="fas fa-exclamation-triangle"></i>
+            <h3>{{ stats.produits_critiques }}</h3>
+            <p>Stocks critiques</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Ventes récentes -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Ventes récentes</h5>
+                <a href="{{ url_for('ventes') }}" class="btn btn-sm btn-light">Voir tout</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>N° Vente</th>
+                                <th>Client</th>
+                                <th>Montant</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for vente in ventes_recentes %}
+                            <tr>
+                                <td>{{ vente.numero }}</td>
+                                <td>{{ vente.client_nom }}</td>
+                                <td>{{ "%.2f"|format(vente.montant_total) }} €</td>
+                                <td>{{ vente.date_vente.strftime('%d/%m/%Y %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="4" class="text-center">Aucune vente récente</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Stocks critiques -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Stocks critiques</h5>
+            </div>
+            <div class="card-body">
+                {% for produit in stocks_critiques %}
+                <div class="alert alert-warning d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ produit.nom }}</strong>
+                        <br>
+                        <small>Stock: {{ produit.stock_actuel }} (min: {{ produit.stock_minimal }})</small>
+                    </div>
+                    <a href="{{ url_for('stock') }}" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-plus"></i>
+                    </a>
+                </div>
+                {% else %}
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle"></i>
+                    Aucun stock critique
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        
+        <!-- Résumé du jour -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="mb-0">Résumé du jour</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-2">
+                    <strong>Ventes aujourd'hui:</strong> {{ stats.total_ventes }}
+                </div>
+                <div class="mb-2">
+                    <strong>Chiffre d'affaire:</strong> {{ "%.2f"|format(stats.ca_du_jour) }} €
+                </div>
+                <div class="mb-2">
+                    <strong>Panier moyen:</strong> 
+                    {% if stats.total_ventes > 0 %}
+                        {{ "%.2f"|format(stats.ca_du_jour / stats.total_ventes) }} €
+                    {% else %}
+                        0.00 €
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Actions rapides -->
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Actions rapides</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('ventes') }}" class="btn btn-primary w-100">
+                            <i class="fas fa-cash-register"></i> Nouvelle vente
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('produits') }}" class="btn btn-success w-100">
+                            <i class="fas fa-plus"></i> Ajouter produit
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('clients') }}" class="btn btn-info w-100">
+                            <i class="fas fa-user-plus"></i> Nouveau client
+                        </a>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <a href="{{ url_for('rapports') }}" class="btn btn-warning w-100">
+                            <i class="fas fa-chart-bar"></i> Générer rapport
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

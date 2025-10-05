@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Gestion des Fournisseurs - Pharma Gestion{% endblock %}
+{% block page_title %}Gestion des Fournisseurs{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Liste des fournisseurs</h5>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addFournisseurModal">
+            <i class="fas fa-plus"></i> Nouveau fournisseur
+        </button>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nom</th>
+                        <th>Contact</th>
+                        <th>Téléphone</th>
+                        <th>Email</th>
+                        <th>Date création</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for fournisseur in fournisseurs %}
+                    <tr>
+                        <td>{{ fournisseur.id }}</td>
+                        <td>{{ fournisseur.nom }}</td>
+                        <td>{{ fournisseur.contact_personne or 'N/A' }}</td>
+                        <td>{{ fournisseur.telephone or 'N/A' }}</td>
+                        <td>{{ fournisseur.email or 'N/A' }}</td>
+                        <td>{{ fournisseur.date_creation.strftime('%d/%m/%Y') if fournisseur.date_creation else 'N/A' }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-info" title="Modifier">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" title="Supprimer">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center">Aucun fournisseur trouvé</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajout Fournisseur -->
+<div class="modal fade" id="addFournisseurModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Nouveau fournisseur</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="#">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Nom du fournisseur *</label>
+                        <input type="text" class="form-control" name="nom" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Personne de contact</label>
+                        <input type="text" class="form-control" name="contact_personne">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Téléphone</label>
+                        <input type="tel" class="form-control" name="telephone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" name="email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adresse</label>
+                        <textarea class="form-control" name="adresse" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button type="submit" class="btn btn-primary">Ajouter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
